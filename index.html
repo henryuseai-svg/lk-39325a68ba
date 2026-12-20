@@ -281,7 +281,42 @@ function installId(){
     if(!/^[0-9a-f]{32}$/.test(v||'')){ v=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''); localStorage.setItem(ID_KEY,v); }
     return v; } catch { return ''; }
 }
-const sha = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', u));
+function sha256js(d){
+const K=[],H=[];let n=2,c=0;
+while(c<64){let p=1;for(let i=2;i*i<=n;i++)if(n%i==0){p=0;break}if(p){if(c<8)H[c]=(Math.pow(n,.5)%1)*4294967296|0;K[c++]=(Math.pow(n,1/3)%1)*4294967296|0}n++}
+const l=d.length,nb=((l+9+63)>>6)<<6,b=new Uint8Array(nb);b.set(d);b[l]=128;
+const dv=new DataView(b.buffer);dv.setUint32(nb-4,(l*8)>>>0);dv.setUint32(nb-8,Math.floor(l/536870912));
+const w=new Int32Array(64),h=H.slice(),r=(x,k)=>(x>>>k)|(x<<(32-k));
+for(let o=0;o<nb;o+=64){
+for(let i=0;i<16;i++)w[i]=dv.getInt32(o+i*4);
+for(let i=16;i<64;i++){const a=w[i-15],e=w[i-2];w[i]=(w[i-16]+(r(a,7)^r(a,18)^(a>>>3))+w[i-7]+(r(e,17)^r(e,19)^(e>>>10)))|0}
+let [a,b2,c2,d2,e,f,g,hh]=h;
+for(let i=0;i<64;i++){
+const t1=(hh+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b2)^(a&c2)^(b2&c2)))|0;
+hh=g;g=f;f=e;e=(d2+t1)|0;d2=c2;c2=b2;b2=a;a=(t1+t2)|0}
+h[0]=(h[0]+a)|0;h[1]=(h[1]+b2)|0;h[2]=(h[2]+c2)|0;h[3]=(h[3]+d2)|0;h[4]=(h[4]+e)|0;h[5]=(h[5]+f)|0;h[6]=(h[6]+g)|0;h[7]=(h[7]+hh)|0}
+const out=new Uint8Array(32),ov=new DataView(out.buffer);h.forEach((x,i)=>ov.setInt32(i*4,x));return out}
+function gcmDecJs(key,iv,data){
+const S=new Uint8Array(256);{let p=1,q=1;do{p=(p^(p<<1)^((p&128)?283:0))&255;q^=q<<1;q^=q<<2;q^=q<<4;q&=255;if(q&128)q^=9;const rl=(x,k)=>((x<<k)|(x>>(8-k)))&255;S[p]=q^rl(q,1)^rl(q,2)^rl(q,3)^rl(q,4)^99}while(p!=1);S[0]=99}
+const xt=x=>((x<<1)^((x&128)?27:0))&255,nk=8,nr=14,rk=new Uint8Array(16*(nr+1));rk.set(key);
+for(let i=nk,rc=1;i<4*(nr+1);i++){let t=rk.slice(4*i-4,4*i);if(i%nk==0){t=[S[t[1]]^rc,S[t[2]],S[t[3]],S[t[0]]];rc=xt(rc)}else if(i%nk==4)t=t.map(x=>S[x]);for(let j=0;j<4;j++)rk[4*i+j]=rk[4*(i-nk)+j]^t[j]}
+const enc=blk=>{const s=Uint8Array.from(blk);for(let i=0;i<16;i++)s[i]^=rk[i];
+for(let r=1;r<=nr;r++){const t=new Uint8Array(16);for(let c=0;c<4;c++)for(let q=0;q<4;q++)t[4*c+q]=S[s[4*((c+q)&3)+q]];
+if(r<nr)for(let c=0;c<4;c++){const a=t.slice(4*c,4*c+4),x=a[0]^a[1]^a[2]^a[3];for(let q=0;q<4;q++)s[4*c+q]=a[q]^x^xt(a[q]^a[(q+1)&3])}else s.set(t);
+for(let i=0;i<16;i++)s[i]^=rk[16*r+i]}return s};
+const L=data.length-16,ct=data.subarray(0,L),tag=data.subarray(L);
+const wd=u=>{const v=new DataView(u.buffer,u.byteOffset);return[v.getUint32(0),v.getUint32(4),v.getUint32(8),v.getUint32(12)]};
+const Hh=wd(enc(new Uint8Array(16)));
+const gm=(x,y)=>{const z=[0,0,0,0],v=y.slice();for(let i=0;i<128;i++){if((x[i>>5]>>>(31-(i&31)))&1)for(let k=0;k<4;k++)z[k]^=v[k];const ls=v[3]&1;v[3]=(v[3]>>>1)|(v[2]<<31);v[2]=(v[2]>>>1)|(v[1]<<31);v[1]=(v[1]>>>1)|(v[0]<<31);v[0]>>>=1;if(ls)v[0]^=0xe1000000}return z.map(x=>x>>>0)};
+let X=[0,0,0,0];
+for(let o=0;o<L;o+=16){const bl=new Uint8Array(16);bl.set(ct.subarray(o,o+16));const u=wd(bl);X=gm(X.map((x,i)=>x^u[i]),Hh)}
+X=gm(X.map((x,i)=>x^[0,0,Math.floor(L*8/4294967296),(L*8)>>>0][i]),Hh);
+const j0=new Uint8Array(16);j0.set(iv);j0[15]=1;const ek=enc(j0),xb=new Uint8Array(16),xv=new DataView(xb.buffer);X.forEach((x,i)=>xv.setUint32(i*4,x));
+let bad=0;for(let i=0;i<16;i++)bad|=ek[i]^xb[i]^tag[i];if(bad)throw new Error('tag');
+const out=new Uint8Array(L),ctr=j0.slice();
+for(let o=0;o<L;o+=16){for(let i=15;i>=12;i--){if(++ctr[i]<256)break;ctr[i]=0}const ks=enc(ctr);for(let i=0;i<16&&o+i<L;i++)out[o+i]=ct[o+i]^ks[i]}
+return out}
+const sha = async u => crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', u)) : sha256js(u);
 async function machineCode(){
   const n=navigator;
   const parts=[installId(),n.platform,n.hardwareConcurrency,n.deviceMemory].join('|');
@@ -301,6 +336,7 @@ function keyBytes(s){
 async function decrypt(issuedB64, code){
   const issued=keyBytes(issuedB64), mk=await sha(te(code));
   const key=Uint8Array.from(issued,(b,i)=>b^mk[i]);
+  if(!crypto.subtle) return new TextDecoder().decode(gcmDecJs(key, b64d(ENC.iv), b64d(ENC.data)));
   const ck=await crypto.subtle.importKey('raw', key, {name:'AES-GCM'}, false, ['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(ENC.iv)}, ck, b64d(ENC.data));
   return new TextDecoder().decode(pt);
