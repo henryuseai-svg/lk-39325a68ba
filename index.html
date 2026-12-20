@@ -34,6 +34,8 @@
   .muted{color:var(--t3);font-size:12px} code{background:#efefed;padding:1px 4px;border-radius:4px}
   .ok{color:var(--good)} .warn{color:var(--bad)}
   .out{white-space:pre-wrap;word-break:break-all;background:#f5f5f4;border:1px solid var(--ln);color:var(--t1);border-radius:8px;padding:12px;font-size:12px;min-height:48px;margin-top:12px}
+  .kr{background:#f5f5f4;border:1px solid var(--ln);border-radius:8px;padding:12px;margin-top:8px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap} .kr:first-child{margin-top:0}
+  .kr .kt{flex:1 1 240px;min-width:0} .kr .kc{font-size:12px;color:var(--t3);font-family:'Cascadia Mono',Consolas,monospace} .kr .kk{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;word-break:break-all;color:var(--t1)} .kr .ke{font-size:13px;color:var(--bad)}
   details.card{padding:0} details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:12px}
   details.card>summary::-webkit-details-marker{display:none}
   details.card>summary::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--t3);border-bottom:1.5px solid var(--t3);transform:rotate(45deg);transition:transform .2s ease;margin-right:4px;flex:none}
@@ -81,8 +83,8 @@
     <textarea id="codes" rows="4" placeholder="1A2B-3C4D-5E6F-7A8B-9C0D"></textarea>
     <div class="row"><button class="btn" id="mcScan">Quét QR mã máy</button><button class="btn" id="mcImg">Chọn ảnh QR</button><input type="file" id="mcFile" accept="image/*" multiple hidden></div>
     <div id="mcBox" style="margin-top:8px"></div><div id="mcMsg" class="muted"></div>
-    <div class="row"><button class="btn primary" id="sign">Tạo khóa</button><button class="btn" id="copyOut">Chép kết quả</button></div>
-    <div class="out" id="out">Chưa có khóa nào</div>
+    <div class="row"><button class="btn primary" id="sign">Tạo khóa</button><button class="btn" id="copyOut" hidden>Chép tất cả</button></div>
+    <div id="out" class="muted" style="margin-top:12px">Chưa có khóa nào</div>
   </section>
 
   <section class="card">
@@ -12756,6 +12758,10 @@ const qrSvg = (text, w) => { const q = qrcode(0, 'M'); q.addData(text); q.make()
 
 // Chép vào bộ nhớ tạm; trả về true/false thật. Trình duyệt chặn thì chọn sẵn chữ trong ô để người dùng tự chép.
 async function copyText(text, ta) {
+  let tmp = null; if (!ta) { tmp = ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); }
+  try { return await copyText0(text, ta); } finally { tmp?.remove(); }
+}
+async function copyText0(text, ta) {
   try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {}
   if (ta) { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); try { return document.execCommand('copy'); } catch {} }
   return false;
@@ -12869,23 +12875,35 @@ $('mcFile').onchange = async e => {
   if (bad) $('mcMsg').textContent = (fs.length - bad ? $('mcMsg').textContent + ' ' : '') + bad + ' ảnh không đọc được mã QR mã máy.';
 };
 const withChkRoot = async core => core + '-' + [...(await sha(te('chk' + core))).slice(0, 2)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+let LAST = []; // kết quả lần cấp gần nhất: {code, key} hoặc {code, err}
+function renderOut(msg) {
+  const out = $('out'); out.innerHTML = ''; $('copyOut').hidden = LAST.filter(r => r.key).length < 2;
+  if (msg) { out.textContent = msg; return; }
+  const many = LAST.length > 1; // một mã máy thì không cần ghi lại mã, người cấp vừa dán nó
+  for (const r of LAST) {
+    const row = document.createElement('div'); row.className = 'kr'; const t = document.createElement('div'); t.className = 'kt'; row.appendChild(t);
+    if (many || r.err) { const c = document.createElement('div'); c.className = 'kc'; c.textContent = r.code; t.appendChild(c); }
+    const k = document.createElement('div'); k.className = r.err ? 'ke' : 'kk'; k.textContent = r.err || r.key; t.appendChild(k);
+    if (r.key) { const bt = document.createElement('button'); bt.className = 'btn'; bt.textContent = 'Chép khóa';
+      bt.onclick = async () => { bt.textContent = await copyText(r.key) ? 'Đã chép' : 'Không chép được'; setTimeout(() => bt.textContent = 'Chép khóa', 1500); }; row.appendChild(bt); }
+    out.appendChild(row);
+  }
+}
 $('sign').onclick = async () => {
-  if (!CK) return $('out').textContent = 'Chưa có khóa chủ (làm Bước 1 trước).';
+  if (!CK) return renderOut('Chưa có khóa chủ (làm Bước 1 trước).');
   const lines = $('codes').value.split('\n').map(s => s.trim()).filter(Boolean);
-  if (!lines.length) return $('out').textContent = 'Chưa dán mã máy nào.';
-  const res = [];
+  if (!lines.length) return renderOut('Chưa dán mã máy nào.');
+  LAST = [];
   for (const raw of lines) {
     const m = raw.toUpperCase().match(/^([0-9A-F]{4}(?:-[0-9A-F]{4}){4})(?:-([0-9A-F]{4}))?$/);
-    if (!m) { res.push(raw + '\nMã máy không đúng dạng (cần 5 nhóm, mỗi nhóm 4 ký tự). Nhờ người dùng gửi lại bằng nút Chép mã máy.\n'); continue; }
-    if (m[2] && m[2] !== (await withChkRoot(m[1])).slice(-4)) { res.push(raw + '\nMã máy bị nhập nhầm ký tự (mã kiểm tra không khớp). Nhờ người dùng gửi lại bằng nút Chép mã máy, đừng gõ tay.\n'); continue; }
-    const code = m[1];
-    const h = await sha(te(code));
-    const issued = Uint8Array.from(CK, (b, i) => b ^ h[i]);
-    res.push(raw + '\n' + b64(issued) + '\n');
+    if (!m) { LAST.push({ code: raw, err: 'Mã máy không đúng dạng (cần 5 nhóm, mỗi nhóm 4 ký tự). Nhờ người dùng gửi lại bằng nút Chép mã máy.' }); continue; }
+    if (m[2] && m[2] !== (await withChkRoot(m[1])).slice(-4)) { LAST.push({ code: raw, err: 'Mã máy bị nhập nhầm ký tự (mã kiểm tra không khớp). Nhờ người dùng gửi lại bằng nút Chép mã máy, đừng gõ tay.' }); continue; }
+    const h = await sha(te(m[1]));
+    LAST.push({ code: raw, key: b64(Uint8Array.from(CK, (b, i) => b ^ h[i])) });
   }
-  $('out').textContent = res.join('\n');
+  renderOut();
 };
-$('copyOut').onclick = () => navigator.clipboard.writeText($('out').textContent);
+$('copyOut').onclick = async () => { const ok = await copyText(LAST.filter(r => r.key).map(r => r.code + '\n' + r.key).join('\n\n')); $('copyOut').textContent = ok ? 'Đã chép' : 'Không chép được'; setTimeout(() => $('copyOut').textContent = 'Chép tất cả', 1500); };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot(); // cuối cùng: boot dùng các hàm khai báo phía trên
