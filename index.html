@@ -163,7 +163,7 @@
   <div class="brand"><svg><use href="#i-key"/></svg>LKai Keys</div>
   <nav id="nav"><span class="ind" id="ind"></span>
     <button class="ni" data-p="pack" aria-current="page"><svg><use href="#i-pack"/></svg>Đóng gói</button>
-
+    <button class="ni" data-p="issue"><svg><use href="#i-key"/></svg>Cấp khóa</button>
     <button class="ni" data-p="vault"><svg><use href="#i-vault"/></svg>Khóa chủ</button>
   </nav>
   <div class="sp"></div>
@@ -196,7 +196,28 @@
   </div>
 </section>
 
-
+<section class="page" id="p-issue" hidden>
+  <div class="topm"><div class="brand"><svg><use href="#i-key"/></svg>LKai Keys</div><span><button class="ib theme2" title="Sáng hoặc tối" aria-label="Sáng hoặc tối"><svg><use href="#i-sun"/></svg></button><button class="ib lock2" title="Khóa lại" aria-label="Khóa lại"><svg><use href="#i-lock"/></svg></button></span></div>
+  <h1>Cấp khóa</h1>
+  <p class="lead">Chọn sản phẩm, dán mã máy người dùng gửi, rồi gửi khóa lại cho họ. Chỉ dán, đừng gõ tay.</p>
+  <div class="stack">
+    <div class="card">
+      <div class="bh"><span class="n">1</span><h2>Sản phẩm</h2></div>
+      <div class="pcs" id="pcs"></div>
+      <input type="text" id="prodSel" placeholder="Chọn ở trên hoặc gõ tên sản phẩm" aria-label="Sản phẩm">
+    </div>
+    <div class="card">
+      <div class="bh"><span class="n">2</span><h2>Mã máy</h2><span>Mỗi dòng một mã</span></div>
+      <textarea id="codes" rows="4" placeholder="1A2B-3C4D-5E6F-7A8B-9C0D" aria-label="Mã máy"></textarea>
+      <div class="row"><button class="btn" id="mcScan"><svg><use href="#i-qr"/></svg>Quét QR</button><button class="btn" id="mcImg">Chọn ảnh QR</button><input type="file" id="mcFile" accept="image/*" multiple hidden><button class="btn primary" id="sign" style="margin-left:auto">Tạo khóa</button></div>
+      <div id="mcBox" style="margin-top:8px"></div><div id="mcMsg" class="muted"></div>
+    </div>
+    <div class="card">
+      <div class="bh"><span class="n">3</span><h2>Khóa đã tạo</h2><button class="btn" id="copyOut" hidden style="margin-left:auto;height:32px"><svg><use href="#i-copy"/></svg>Chép tất cả</button></div>
+      <div id="out" class="out" style="margin-top:0">Chưa có khóa nào</div>
+    </div>
+  </div>
+</section>
 
 <section class="page" id="p-vault" hidden>
   <div class="topm"><div class="brand"><svg><use href="#i-key"/></svg>LKai Keys</div><span><button class="ib theme2" title="Sáng hoặc tối" aria-label="Sáng hoặc tối"><svg><use href="#i-sun"/></svg></button><button class="ib lock2" title="Khóa lại" aria-label="Khóa lại"><svg><use href="#i-lock"/></svg></button></span></div>
@@ -229,7 +250,7 @@
 
 <div class="tabs" id="tabs">
   <button class="ni" data-p="pack" aria-current="page"><svg><use href="#i-pack"/></svg>Đóng gói</button>
-
+  <button class="ni" data-p="issue"><svg><use href="#i-key"/></svg>Cấp khóa</button>
   <button class="ni" data-p="vault"><svg><use href="#i-vault"/></svg>Khóa chủ</button>
 </div>
 </div>
@@ -13029,7 +13050,7 @@ async function doPack() {
   if (!SRC.length) { alert('Chưa chọn file code.'); return false; }
   const pname = $('prodName').value.trim(); if (!pname) { alert('Chưa đặt tên sản phẩm.'); return false; }
   prodAdd(pname);
-  
+  prodFill(); $('prodSel').value = pname;
   const payload = SRC.length === 1 ? SRC[0].text : bundleSource(SRC);
   const key = await subtle.importKey('raw', await prodKey(pname), { name: 'AES-GCM' }, false, ['encrypt']);
   const pid = [...(await sha(te(normProd(pname)))).slice(0, 4)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -13043,7 +13064,54 @@ async function doPack() {
   $('packState').innerHTML = '<span class="ok">Đã tạo ' + outName + ' (' + Math.round(loader.length / 1024) + ' KB). Gửi file này cho người dùng.</span>';
 }
 
-
+const prodFill = () => { const box = $('pcs'), cur = normProd($('prodSel').value); box.innerHTML = '';
+  for (const n of prodList()) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pc'; b.textContent = n; b.setAttribute('aria-pressed', normProd(n) === cur); b.onclick = () => { $('prodSel').value = n; prodFill(); }; box.appendChild(b); } };
+if (!$('prodSel').value) $('prodSel').value = prodList()[0] || '';
+$('prodSel').oninput = prodFill; prodFill();
+const addCode = c => { const ta = $('codes'); if (!ta.value.split('\n').map(s => s.trim()).includes(c)) ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + c; $('mcMsg').textContent = 'Đã thêm mã máy ' + c + '. Quét tiếp để thêm máy khác, hoặc bấm Tạo khóa.'; };
+$('mcScan').onclick = () => scanQR($('mcBox'), 'LKM1:', t => addCode(t.slice(5))).catch(e => { $('mcMsg').textContent = e.message; });
+$('mcImg').onclick = () => $('mcFile').click();
+$('mcFile').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; scanStop(); $('mcBox').innerHTML = ''; let bad = 0;
+  for (const f of fs) { try { addCode((await readQRImage(f, 'LKM1:')).slice(5)); } catch { bad++; } }
+  if (bad) $('mcMsg').textContent = (fs.length - bad ? $('mcMsg').textContent + ' ' : '') + bad + ' ảnh không đọc được mã QR mã máy.';
+};
+const withChkRoot = async core => core + '-' + [...(await sha(te('chk' + core))).slice(0, 2)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+let LAST = []; // kết quả lần cấp gần nhất: {code, key} hoặc {code, err}
+function renderOut(msg) {
+  const out = $('out'); out.innerHTML = ''; $('copyOut').hidden = LAST.filter(r => r.key).length < 2;
+  out.className = msg || !LAST.length ? 'out' : '';
+  if (msg) { out.textContent = msg; return; }
+  const many = LAST.length > 1; // một mã máy thì không cần ghi lại mã, người cấp vừa dán nó
+  LAST.forEach((r, j) => {
+    const row = document.createElement('div'); row.className = 'kr'; row.style.setProperty('--j', j);
+    if (r.key) { const bit = document.createElement('div'); bit.className = 'bit'; const raw = atob(r.key); for (let n = 0; n < 9; n++) { const i = document.createElement('i'); i.style.height = 6 + raw.charCodeAt(n * 3) % 24 + 'px'; i.style.setProperty('--b', n); bit.appendChild(i); } row.appendChild(bit); }
+    const t = document.createElement('div'); t.className = 'kt'; row.appendChild(t);
+    if (many || r.err) { const c = document.createElement('div'); c.className = 'kc'; c.textContent = r.code; t.appendChild(c); }
+    const k = document.createElement('div'); k.className = r.err ? 'ke' : 'kk'; k.textContent = r.err || r.key; t.appendChild(k);
+    if (r.key) { const bt = document.createElement('button'); bt.className = 'btn'; bt.innerHTML = '<svg><use href="#i-copy"/></svg>Chép khóa';
+      bt.onclick = () => flashCopy(bt, r.key); row.appendChild(bt); }
+    out.appendChild(row);
+  });
+}
+$('sign').onclick = () => fx($('sign'), doSign, 'Đã tạo');
+async function doSign() {
+  if (!CK) { renderOut('Chưa có khóa chủ (vào trang Khóa chủ để tạo hoặc nạp).'); return false; }
+  const pname = $('prodSel').value.trim(); if (!pname) { renderOut('Chưa chọn sản phẩm.'); return false; }
+  const PK = await prodKey(pname);
+  const lines = $('codes').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) { renderOut('Chưa dán mã máy nào.'); return false; }
+  LAST = [];
+  for (const raw of lines) {
+    const m = raw.toUpperCase().match(/^([0-9A-F]{4}(?:-[0-9A-F]{4}){4})(?:-([0-9A-F]{4}))?$/);
+    if (!m) { LAST.push({ code: raw, err: 'Mã máy không đúng dạng (cần 5 nhóm, mỗi nhóm 4 ký tự). Nhờ người dùng gửi lại bằng nút Chép mã máy.' }); continue; }
+    if (m[2] && m[2] !== (await withChkRoot(m[1])).slice(-4)) { LAST.push({ code: raw, err: 'Mã máy bị nhập nhầm ký tự (mã kiểm tra không khớp). Nhờ người dùng gửi lại bằng nút Chép mã máy, đừng gõ tay.' }); continue; }
+    const h = await sha(te(m[1]));
+    LAST.push({ code: raw, key: b64(Uint8Array.from(PK, (b, i) => b ^ h[i])) });
+  }
+  renderOut();
+}
+$('copyOut').onclick = () => flashCopy($('copyOut'), LAST.filter(r => r.key).map(r => r.code + '\n' + r.key).join('\n\n'));
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function fx(b, fn, label) {
