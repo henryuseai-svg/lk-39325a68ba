@@ -70,7 +70,7 @@
   .ok{color:var(--good)} .warn{color:var(--bad)}
   .msg{transition:opacity .2s ease}
   .dz{position:relative;overflow:hidden;display:flex;align-items:center;gap:20px;padding:24px;border:1.5px dashed var(--ln2);border-radius:8px;background:var(--sf2);cursor:pointer;transition:border-color .15s ease,transform .2s var(--e)}
-  .dz>*{position:relative;z-index:1}
+  .dz>*{position:relative;z-index:1;pointer-events:none}
   .dz::after{content:"";position:absolute;left:-5%;right:-5%;bottom:0;height:100%;background:var(--acs);border-radius:50% 50% 0 0/22px;transform:translateY(103%);transition:transform .55s var(--e)}
   .dz:hover,.dz.on{border-color:var(--acb)} .dz.on::after{transform:translateY(0)} .dz.on{transform:scale(1.008)}
   .dz .ic{width:48px;height:48px;border-radius:8px;background:var(--sf);box-shadow:0 0 0 1px var(--ln);display:grid;place-items:center;color:var(--ac);flex:none;transition:transform .25s var(--e),box-shadow .25s var(--e)}
@@ -13034,10 +13034,16 @@ $('dz').onclick = () => $('srcFile').click();
 $('dz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('srcFile').click(); } };
 $('srcFile').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l); };
 $('flClear').onclick = () => { SRC = []; prevN = 0; renderSrc(); };
-['dragenter', 'dragover'].forEach(t => $('dz').addEventListener(t, e => { e.preventDefault(); dzOn(true); }));
-['dragleave', 'drop'].forEach(t => $('dz').addEventListener(t, e => { e.preventDefault(); dzOn(false); }));
-$('dz').addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
-['dragover', 'drop'].forEach(t => window.addEventListener(t, e => e.preventDefault()));
+let dragN = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+const appLive = () => !$('app').inert;
+addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); if (appLive()) { dragN++; dzOn(true); } });
+addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = appLive() ? 'copy' : 'none'; } });
+addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragN = Math.max(0, dragN - 1); if (!dragN) dzOn(false); });
+addEventListener('drop', e => {
+  if (!hasFiles(e)) return; e.preventDefault(); dragN = 0; dzOn(false);
+  if (appLive()) { go('pack'); addFiles([...e.dataTransfer.files]); }
+});
 // Nhiều file: gộp thành một mã duy nhất. Mã này hiện bảng chọn; mỗi code chỉ chạy khi bấm Chạy. Phần này nằm trong khối được mã hóa nên bộ nạp không đổi.
 const bundleSource = list => `(() => {
 const M = ${JSON.stringify(list.map(x => ({ n: x.name.replace(/\.[^.]+$/, ''), s: x.text })))};
