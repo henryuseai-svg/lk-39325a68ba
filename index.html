@@ -187,7 +187,7 @@
       <div class="bh"><span class="n">1</span><h2>Chọn code</h2><span id="cnt">0 file</span></div>
       <div class="dz" id="dz" tabindex="0" role="button" aria-label="Chọn file code">
         <div class="ic"><svg><use href="#i-up"/></svg></div>
-        <div><b>Kéo file vào đây</b><span>Hoặc bấm để chọn. Chọn thêm được nhiều lần, từ nhiều thư mục. Nhiều file sẽ gộp thành một bộ có bảng chọn.</span></div>
+        <div><b>Kéo file vào đây</b><span>Hoặc bấm để chọn. Chọn thêm được nhiều lần, từ nhiều thư mục. Nhiều file thì tải về từng file riêng, dùng chung một khóa.</span></div>
       </div>
       <input type="file" id="srcFile" accept=".txt,.js" multiple hidden>
       <ul class="fl" id="fl"></ul>
@@ -196,7 +196,7 @@
       <div class="bh"><span class="n">2</span><h2>Đặt tên sản phẩm</h2></div>
       <label for="prodName" style="margin-top:0">Tên sản phẩm</label>
       <input type="text" id="prodName" placeholder="Thêm file code để có tên gợi ý">
-      <p class="muted" style="margin:8px 0 0">Mỗi sản phẩm có một khóa riêng. Khóa của sản phẩm này không mở được sản phẩm khác. Cả bộ nhiều file chỉ cần một khóa.</p>
+      <p class="muted" style="margin:8px 0 0">Mỗi sản phẩm có một khóa riêng, không mở được sản phẩm khác. Mọi file trong cùng sản phẩm dùng chung một khóa: kích hoạt một file thì các file còn lại trên cùng trang web cũng mở.</p>
       <div class="row" style="justify-content:flex-end"><span class="muted msg" id="packState" style="margin-right:auto"></span><button class="btn" id="flClear" hidden>Xóa danh sách</button><button class="btn primary" id="pack" disabled><svg><use href="#i-pack"/></svg>Đóng gói và tải về</button></div>
     </div>
   </div>
@@ -13080,24 +13080,6 @@ addEventListener('drop', e => {
   if (!hasFiles(e)) return; e.preventDefault(); dragN = 0; dzOn(false);
   if (appLive()) { go('pack'); addFiles([...e.dataTransfer.files]); }
 });
-// Nhiều file: gộp thành một mã duy nhất. Mã này hiện bảng chọn; mỗi code chỉ chạy khi bấm Chạy. Phần này nằm trong khối được mã hóa nên bộ nạp không đổi.
-const bundleSource = list => `(() => {
-const M = ${JSON.stringify(list.map(x => ({ n: x.name.replace(/\.[^.]+$/, ''), s: x.text })))};
-document.getElementById('lkai-bundle')?.remove();
-const h = document.createElement('div'); h.id = 'lkai-bundle'; document.body.appendChild(h);
-const r = h.attachShadow({ mode: 'open' });
-r.innerHTML = '<style>*{box-sizing:border-box;font-family:Segoe UI,system-ui,sans-serif}.w{position:fixed;top:80px;right:20px;width:320px;max-height:70vh;overflow:auto;z-index:2147483000;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 12px 32px #0003;padding:12px 16px;color:#242424;font-size:13px}.t{font-weight:600;font-size:14px;display:flex;justify-content:space-between;cursor:pointer}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eee;margin-top:8px}.r span{overflow-wrap:anywhere}button{height:30px;padding:0 12px;border-radius:4px;border:0;background:#0f6cbd;color:#fff;font-weight:600;cursor:pointer}button:disabled{background:#999;cursor:default}.x{background:none;color:#616161;height:auto;padding:0 4px;font-size:16px}</style><div class="w"><div class="t" id="t"><span>LKai Keys</span><button class="x" id="x">×</button></div><div id="l"></div></div>';
-const l = r.getElementById('l');
-M.forEach(m => {
-  const row = document.createElement('div'); row.className = 'r';
-  const n = document.createElement('span'); n.textContent = m.n;
-  const b = document.createElement('button'); b.textContent = 'Chạy';
-  b.onclick = () => { b.disabled = true; b.textContent = 'Đã chạy'; try { (0, eval)(m.s); } catch (e) { b.disabled = false; b.textContent = 'Chạy lại'; alert('Lỗi khi chạy ' + m.n + ': ' + e.message); } };
-  row.append(n, b); l.appendChild(row);
-});
-r.getElementById('t').onclick = e => { if (e.target.id !== 'x') l.style.display = l.style.display === 'none' ? '' : 'none'; };
-r.getElementById('x').onclick = () => h.remove();
-})();`;
 const normProd = n => n.trim().toLowerCase().replace(/\s+/g, ' ');
 const prodKey = async n => new Uint8Array(await subtle.sign('HMAC', await subtle.importKey('raw', CK, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), te('lkai product v1|' + normProd(n))));
 const asciiName = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7e]/g, '').replace(/[<>&'"\\]/g, '').trim() || 'san pham';
@@ -13111,17 +13093,22 @@ async function doPack() {
   const pname = $('prodName').value.trim(); if (!pname) { alert('Chưa đặt tên sản phẩm.'); return false; }
   prodAdd(pname);
   prodFill(); $('prodSel').value = pname;
-  const payload = SRC.length === 1 ? SRC[0].text : bundleSource(SRC);
   const key = await subtle.importKey('raw', await prodKey(pname), { name: 'AES-GCM' }, false, ['encrypt']);
   const pid = [...(await sha(te(normProd(pname)))).slice(0, 4)].map(b => b.toString(16).padStart(2, '0')).join('');
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, te(payload)));
-  const loader = $('loaderTpl').textContent.replace('__IV__', b64(iv)).replace('__PID__', pid).replace('__PNAME__', () => asciiName(pname)).replace('__DATA__', () => b64(data));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([loader], { type: 'text/plain' }));
-  const outName = pname.replace(/[\\/:*?"<>|]/g, '_') + '_lkk.txt';
-  a.download = outName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  $('packState').innerHTML = '<span class="ok">Đã tạo ' + outName + ' (' + Math.round(loader.length / 1024) + ' KB). Gửi file này cho người dùng.</span>';
+  const used = new Set(), names = [];
+  for (const f of SRC) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, te(f.text)));
+    const loader = $('loaderTpl').textContent.replace('__IV__', b64(iv)).replace('__PID__', pid).replace('__PNAME__', () => asciiName(pname)).replace('__DATA__', () => b64(data));
+    let base = f.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_') || 'code', n = 1, outName = base + '_lkk.txt';
+    while (used.has(outName)) outName = base + '_' + (++n) + '_lkk.txt';
+    used.add(outName); names.push(outName);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([loader], { type: 'text/plain' }));
+    a.download = outName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (SRC.length > 1) await wait(350);
+  }
+  $('packState').innerHTML = '<span class="ok">Đã tạo ' + names.length + ' file: ' + names.join(', ') + '. Chung một khóa của sản phẩm.</span>';
 }
 
 const prodFill = () => { const box = $('pcs'), cur = normProd($('prodSel').value); box.innerHTML = '';
