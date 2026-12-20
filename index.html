@@ -87,6 +87,12 @@
   .pcs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px} .pcs:empty{display:none}
   .pc{height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--ln2);background:none;cursor:pointer;color:var(--t2);font-size:13px;position:relative;overflow:hidden;transition:background-color .12s ease}
   .pc:hover{background:var(--hv)} .pc[aria-pressed=true]{background:var(--acs);border-color:var(--acb);color:var(--ac);font-weight:500}
+  .segrow{display:flex;gap:8px;align-items:center}
+  .segrow{flex-wrap:wrap} .seg{display:flex;align-items:center;gap:4px;flex:1 1 100%;min-width:0}
+  .seg span{color:var(--t3);flex:none}
+  .seg input{flex:1;min-width:0;width:0;text-align:center;padding:0 1px;font-family:'Cascadia Mono',Consolas,monospace;font-size:15px;letter-spacing:0;text-transform:uppercase}
+  .seg input:last-child{border-style:dashed}
+  .seg input:last-child::placeholder{color:var(--t3)}
   .out{white-space:pre-wrap;word-break:break-all;color:var(--t3);font-size:12px;margin-top:12px}
   .kr{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:16px;border-radius:8px;background:var(--sf2);box-shadow:inset 0 0 0 1px var(--ln);margin-top:12px;animation:rise .4s var(--e) both;animation-delay:calc(var(--j,0)*80ms)} .kr:first-child{margin-top:0}
   .kr .kt{min-width:0} .kr .kc{font-size:12px;color:var(--t3);font-family:'Cascadia Mono',Consolas,monospace} .kr .kk{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;word-break:break-all;color:var(--t1)} .kr .ke{font-size:13px;color:var(--bad)}
@@ -137,7 +143,7 @@
     .dz{flex-direction:column;text-align:center;padding:20px 16px}
     .kr{grid-template-columns:1fr auto} .kr .bit{display:none}
   }
-  @media (max-width:640px){textarea,input[type=text],input[type=password]{font-size:16px}.words{columns:2}.lk{padding:20px}input[type=file]{width:100%}}
+  @media (max-width:640px){textarea,input[type=text],input[type=password]{font-size:16px}.seg input{font-size:15px;padding:0}.words{columns:2}.lk{padding:20px}input[type=file]{width:100%}}
   @media (max-width:520px){.card{padding:16px}.row .btn{flex:1 1 auto}.kr{grid-template-columns:1fr}}
   @media (max-height:520px) and (orientation:landscape){#lock{padding-top:8px;padding-bottom:8px}.lk{padding:16px;gap:12px}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -207,8 +213,10 @@
       <input type="text" id="prodSel" placeholder="Chọn ở trên hoặc gõ tên sản phẩm" aria-label="Sản phẩm">
     </div>
     <div class="card">
-      <div class="bh"><span class="n">2</span><h2>Mã máy</h2><span>Mỗi dòng một mã</span></div>
-      <textarea id="codes" rows="4" placeholder="1A2B-3C4D-5E6F-7A8B-9C0D" aria-label="Mã máy"></textarea>
+      <div class="bh"><span class="n">2</span><h2>Mã máy</h2><span>Nhập từng nhóm hoặc dán cả mã</span></div>
+      <div class="segrow"><div class="seg" id="seg"></div><button class="btn" id="segAdd" type="button" style="margin-left:auto">Thêm vào danh sách</button></div>
+      <label for="codes">Danh sách mã máy sẽ cấp khóa (mỗi dòng một mã)</label>
+      <textarea id="codes" rows="3" placeholder="1A2B-3C4D-5E6F-7A8B-9C0D" aria-label="Danh sách mã máy"></textarea>
       <div class="row"><button class="btn" id="mcScan"><svg><use href="#i-qr"/></svg>Quét QR</button><button class="btn" id="mcImg">Chọn ảnh QR</button><input type="file" id="mcFile" accept="image/*" multiple hidden><button class="btn primary" id="sign" style="margin-left:auto">Tạo khóa</button></div>
       <div id="mcBox" style="margin-top:8px"></div><div id="mcMsg" class="muted"></div>
     </div>
@@ -280,8 +288,18 @@ async function machineCode(){
   const h=await sha(te(parts));
   return [...h].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase().slice(0,20).match(/.{4}/g).join('-');
 }
+const KB='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function keyBytes(s){
+  s=s.replace(/[\s-]+/g,'');
+  if(/^[0-9A-Za-z]{52}$/.test(s)){
+    s=s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1'); let bits=0,v=0; const o=[];
+    for(const c of s){ v=((v<<5)|KB.indexOf(c))&0xfff; bits+=5; if(bits>=8){ o.push((v>>>(bits-8))&255); bits-=8; } }
+    return Uint8Array.from(o.slice(0,32));
+  }
+  return b64d(s);
+}
 async function decrypt(issuedB64, code){
-  const issued=b64d(issuedB64.replace(/\s+/g,'')), mk=await sha(te(code));
+  const issued=keyBytes(issuedB64), mk=await sha(te(code));
   const key=Uint8Array.from(issued,(b,i)=>b^mk[i]);
   const ck=await crypto.subtle.importKey('raw', key, {name:'AES-GCM'}, false, ['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(ENC.iv)}, ck, b64d(ENC.data));
@@ -13069,6 +13087,38 @@ const prodFill = () => { const box = $('pcs'), cur = normProd($('prodSel').value
 if (!$('prodSel').value) $('prodSel').value = prodList()[0] || '';
 $('prodSel').oninput = prodFill; prodFill();
 const addCode = c => { const ta = $('codes'); if (!ta.value.split('\n').map(s => s.trim()).includes(c)) ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + c; $('mcMsg').textContent = 'Đã thêm mã máy ' + c + '. Quét tiếp để thêm máy khác, hoặc bấm Tạo khóa.'; };
+const segBox = $('seg');
+for (let i = 0; i < 6; i++) {
+  if (i) segBox.insertAdjacentHTML('beforeend', '<span>-</span>');
+  const x = document.createElement('input'); x.type = 'text'; x.maxLength = 4; x.autocomplete = 'off'; x.spellcheck = false; x.setAttribute('aria-label', i < 5 ? 'Nhóm ' + (i + 1) : 'Nhóm kiểm tra (nếu có)'); if (i === 5) x.placeholder = '····';
+  segBox.appendChild(x);
+}
+const segIn = [...segBox.querySelectorAll('input')];
+const segReset = () => { segIn.forEach(x => { x.value = ''; }); segIn[0].focus(); };
+const segCommit = () => {
+  const core = segIn.slice(0, 5).map(x => x.value);
+  if (core.some(v => v.length < 4)) { $('mcMsg').textContent = 'Còn thiếu ký tự, mỗi nhóm cần đủ 4.'; return; }
+  addCode(core.join('-') + (segIn[5].value.length === 4 ? '-' + segIn[5].value : '')); segReset();
+};
+segIn.forEach((x, i) => {
+  x.oninput = () => { x.value = x.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 4); if (x.value.length === 4) { if (i < 5) segIn[i + 1].focus(); else segCommit(); } };
+  x.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); segCommit(); }
+    else if (e.key === 'Backspace' && !x.value && i) { e.preventDefault(); segIn[i - 1].focus(); segIn[i - 1].value = segIn[i - 1].value.slice(0, -1); }
+    else if (e.key === 'ArrowLeft' && i && x.selectionStart === 0) segIn[i - 1].focus();
+    else if (e.key === 'ArrowRight' && i < 5 && x.selectionStart === x.value.length) segIn[i + 1].focus();
+  };
+  x.onpaste = e => {
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData('text'), lines = t.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length > 1) { lines.forEach(addCode); return; }
+    const h = t.toUpperCase().replace(/[^0-9A-F]/g, ''); let k = h.length >= 20 ? 0 : i;
+    for (let n = 0; n < h.length && k + (n >> 2) < 6; n += 4) segIn[k + (n >> 2)].value = h.slice(n, n + 4);
+    const last = Math.min(5, k + ((h.length - 1) >> 2)); segIn[last].focus();
+    if (h.length >= 20) segCommit();
+  };
+});
+$('segAdd').onclick = segCommit;
 $('mcScan').onclick = () => scanQR($('mcBox'), 'LKM1:', t => addCode(t.slice(5))).catch(e => { $('mcMsg').textContent = e.message; });
 $('mcImg').onclick = () => $('mcFile').click();
 $('mcFile').onchange = async e => {
@@ -13076,6 +13126,7 @@ $('mcFile').onchange = async e => {
   for (const f of fs) { try { addCode((await readQRImage(f, 'LKM1:')).slice(5)); } catch { bad++; } }
   if (bad) $('mcMsg').textContent = (fs.length - bad ? $('mcMsg').textContent + ' ' : '') + bad + ' ảnh không đọc được mã QR mã máy.';
 };
+const keyToText = u => { let bits = 0, v = 0, o = ''; for (const b of u) { v = ((v << 8) | b) & 0xfff; bits += 8; while (bits >= 5) { o += B32[(v >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) o += B32[(v << (5 - bits)) & 31]; return o.match(/.{1,4}/g).join('-'); };
 const withChkRoot = async core => core + '-' + [...(await sha(te('chk' + core))).slice(0, 2)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 let LAST = []; // kết quả lần cấp gần nhất: {code, key} hoặc {code, err}
 function renderOut(msg) {
@@ -13085,7 +13136,7 @@ function renderOut(msg) {
   const many = LAST.length > 1; // một mã máy thì không cần ghi lại mã, người cấp vừa dán nó
   LAST.forEach((r, j) => {
     const row = document.createElement('div'); row.className = 'kr'; row.style.setProperty('--j', j);
-    if (r.key) { const bit = document.createElement('div'); bit.className = 'bit'; const raw = atob(r.key); for (let n = 0; n < 9; n++) { const i = document.createElement('i'); i.style.height = 6 + raw.charCodeAt(n * 3) % 24 + 'px'; i.style.setProperty('--b', n); bit.appendChild(i); } row.appendChild(bit); }
+    if (r.key) { const bit = document.createElement('div'); bit.className = 'bit'; const raw = r.raw; for (let n = 0; n < 9; n++) { const i = document.createElement('i'); i.style.height = 6 + raw[n * 3] % 24 + 'px'; i.style.setProperty('--b', n); bit.appendChild(i); } row.appendChild(bit); }
     const t = document.createElement('div'); t.className = 'kt'; row.appendChild(t);
     if (many || r.err) { const c = document.createElement('div'); c.className = 'kc'; c.textContent = r.code; t.appendChild(c); }
     const k = document.createElement('div'); k.className = r.err ? 'ke' : 'kk'; k.textContent = r.err || r.key; t.appendChild(k);
@@ -13107,7 +13158,7 @@ async function doSign() {
     if (!m) { LAST.push({ code: raw, err: 'Mã máy không đúng dạng (cần 5 nhóm, mỗi nhóm 4 ký tự). Nhờ người dùng gửi lại bằng nút Chép mã máy.' }); continue; }
     if (m[2] && m[2] !== (await withChkRoot(m[1])).slice(-4)) { LAST.push({ code: raw, err: 'Mã máy bị nhập nhầm ký tự (mã kiểm tra không khớp). Nhờ người dùng gửi lại bằng nút Chép mã máy, đừng gõ tay.' }); continue; }
     const h = await sha(te(m[1]));
-    LAST.push({ code: raw, key: b64(Uint8Array.from(PK, (b, i) => b ^ h[i])) });
+    { const kb = Uint8Array.from(PK, (b, i) => b ^ h[i]); LAST.push({ code: raw, key: keyToText(kb), raw: kb }); }
   }
   renderOut();
 }
