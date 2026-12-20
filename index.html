@@ -8,35 +8,44 @@
 <link rel="icon" href="icon-192.png">
 <title>LKai Keys (máy con)</title>
 <style>
-  :root{--bg:#f5f5f4;--sf:#fff;--ln:rgba(28,28,27,.1);--t1:#1c1c1b;--t2:#5c5c58;--t3:#76766f;--ac:#9a6a10;--bad:#b42318;--good:#1a7f37}
+  :root{--bg:#f3f3f3;--sf:#fcfcfc;--sf2:#f5f5f5;--hv:#f0f0f0;--ln:rgba(0,0,0,.09);--t1:#1a1a1a;--t2:#5d5d5d;--t3:#707070;--ac:#0f6cbd;--ach:#115ea3;--acs:rgba(15,108,189,.08);--bad:#c42b1c;--good:#0f7b0f;--sh:0 1px 2px rgba(0,0,0,.06)}
+  @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#202020;--sf:#2b2b2b;--sf2:#323232;--hv:#383838;--ln:rgba(255,255,255,.09);--t1:#fff;--t2:#d0d0d0;--t3:#a0a0a0;--ac:#60cdff;--ach:#4cc2ff;--acs:rgba(96,205,255,.1);--bad:#ff99a4;--good:#6ccb5f;--sh:0 1px 2px rgba(0,0,0,.3)}}
   *{box-sizing:border-box;font-family:'Segoe UI Variable','Segoe UI',system-ui,sans-serif}
   body{margin:0;background:var(--bg);color:var(--t1);font-size:14px;line-height:1.5}
   .wrap{max-width:720px;margin:0 auto;padding:24px 20px 48px}
   header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
   h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
-  .chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);font-size:13px;color:var(--t2)}
+  .chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--ln);border-radius:4px;background:var(--sf);font-size:13px;color:var(--t2)}
   .chip b{font-weight:500;color:var(--t1)}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--bad)} .dot.on{background:var(--good)}
   .mono,textarea,.out,.chip b{font-family:'Cascadia Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
-  .card{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:20px;margin-bottom:16px}
+  .card{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:var(--sh)}
   .card h2{font-size:15px;font-weight:600;margin:0 0 4px}
   .card>p{margin:0 0 12px}
   label{display:block;font-size:12px;color:var(--t2);margin:12px 0 4px}
-  textarea,input[type=text],input[type=password]{width:100%;font-size:13px;border:1px solid var(--ln);border-radius:8px;padding:8px 12px;background:var(--sf);color:var(--t1)}
+  textarea,input[type=text],input[type=password]{width:100%;font-size:13px;border:1px solid var(--ln);border-bottom-color:var(--t3);border-radius:4px;padding:8px 12px;background:var(--sf);color:var(--t1)}
   textarea{resize:vertical}
   input[type=file]{font-size:13px;color:var(--t2);max-width:100%}
-  .btn{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--t1);transition:background-color .15s ease,border-color .15s ease}
-  .btn:hover{background:#f0f0ee} .btn:active{transform:scale(.98)}
-  .btn.primary{background:var(--t1);border-color:var(--t1);color:#fff} .btn.primary:hover{background:#383836}
+  .btn{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:4px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--t1);transition:background-color .15s ease,border-color .15s ease}
+  .btn:hover{background:var(--hv)} .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--ac);border-color:var(--ac);color:#fff} .btn.primary:hover{background:var(--ach);border-color:var(--ach)}
+  @media (prefers-color-scheme:dark){.btn.primary{color:#000}}
   .btn.danger{color:var(--bad)} .btn:disabled{opacity:.45;cursor:default}
   :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+  textarea:focus,input:focus{outline:0;border-color:var(--ln);border-bottom:2px solid var(--ac);padding-bottom:7px}
+  .dz{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:24px 16px;border:1.5px dashed var(--t3);border-radius:8px;background:var(--sf2);cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+  .dz:hover,.dz.on{border-color:var(--ac);background:var(--acs)} .dz svg{width:32px;height:32px;color:var(--ac)} .dz b{font-size:14px;font-weight:600} .dz span{font-size:12px;color:var(--t3);max-width:34ch}
+  .fl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px} .fl:empty{display:none}
+  .fl li{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 4px 4px 12px;border:1px solid var(--ln);border-radius:4px;background:var(--sf2)}
+  .fl .fn{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px} .fl .fs{font-size:12px;color:var(--t3);flex:none}
+  .fl .rm{width:32px;height:32px;flex:none;border:0;border-radius:4px;background:none;color:var(--t2);font-size:18px;line-height:1;cursor:pointer} .fl .rm:hover{background:var(--hv);color:var(--bad)}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
-  .muted{color:var(--t3);font-size:12px} code{background:#efefed;padding:1px 4px;border-radius:4px}
+  .muted{color:var(--t3);font-size:12px} code{background:var(--hv);padding:1px 4px;border-radius:4px}
   .ok{color:var(--good)} .warn{color:var(--bad)}
-  .out{white-space:pre-wrap;word-break:break-all;background:#f5f5f4;border:1px solid var(--ln);color:var(--t1);border-radius:8px;padding:12px;font-size:12px;min-height:48px;margin-top:12px}
-  .kr{background:#f5f5f4;border:1px solid var(--ln);border-radius:8px;padding:12px;margin-top:8px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap} .kr:first-child{margin-top:0}
+  .out{white-space:pre-wrap;word-break:break-all;background:var(--sf2);border:1px solid var(--ln);color:var(--t1);border-radius:8px;padding:12px;font-size:12px;min-height:48px;margin-top:12px}
+  .kr{background:var(--sf2);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-top:8px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap} .kr:first-child{margin-top:0}
   .kr .kt{flex:1 1 240px;min-width:0} .kr .kc{font-size:12px;color:var(--t3);font-family:'Cascadia Mono',Consolas,monospace} .kr .kk{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;word-break:break-all;color:var(--t1)} .kr .ke{font-size:13px;color:var(--bad)}
-  details.card{padding:0} details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:12px}
+  details.card{padding:0} details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:8px}
   details.card>summary::-webkit-details-marker{display:none}
   details.card>summary::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--t3);border-bottom:1.5px solid var(--t3);transform:rotate(45deg);transition:transform .2s ease;margin-right:4px;flex:none}
   details.card[open]>summary::after{transform:rotate(-135deg)}
@@ -44,19 +53,19 @@
   .sec{margin-top:20px} .sec h3{font-size:13px;font-weight:600;margin:0 0 2px}
   .sec p{margin:0;color:var(--t3);font-size:12px}
   #lock{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;padding:16px;overflow:auto} #lock[hidden]{display:none}
-  .lk{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;margin:auto}
+  .lk{background:var(--sf);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:24px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;margin:auto}
   .lk h2{margin:0 0 4px;font-size:16px;font-weight:600} .lk p{margin:0} .lk input{height:40px}
   .lkh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--ln)} .lkh b{font-size:18px;font-weight:600}
   .fields{display:flex;flex-direction:column;gap:8px} .pw{position:relative} .pw input{padding-right:64px}
   .tg,.lnk{border:0;background:none;color:var(--t2);font-size:12px;cursor:pointer;padding:0 8px;border-radius:4px} .tg{position:absolute;right:4px;top:0;height:40px} .lnk{align-self:center;height:32px;text-decoration:underline} .tg:hover,.lnk:hover{color:var(--t1)}
-  .words{list-style:decimal;columns:3;gap:16px;margin:0;padding:12px 12px 12px 36px;background:#f5f5f4;border:1px solid var(--ln);border-radius:8px;font-family:'Cascadia Mono',Consolas,monospace;font-size:13px} .words li{padding:2px 0}
+  .words{list-style:decimal;columns:3;gap:16px;margin:0;padding:12px 12px 12px 36px;background:var(--sf2);border:1px solid var(--ln);border-radius:8px;font-family:'Cascadia Mono',Consolas,monospace;font-size:13px} .words li{padding:2px 0}
   .steps{margin:0;padding-left:20px;color:var(--t2);font-size:13px} .steps li{margin-bottom:4px}
   .wrap[inert]{display:none}
   .lk .btn.primary{width:100%;justify-content:center;height:40px} .lk .warn:empty{display:none}
   html{-webkit-text-size-adjust:100%}
   .wrap{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right));padding-bottom:max(48px,env(safe-area-inset-bottom))}
   #lock{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-  .codebox{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;resize:none;word-break:break-all;background:#f5f5f4}
+  .codebox{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;resize:none;word-break:break-all;background:var(--sf2)}
   .pg{display:flex;flex-direction:column;gap:16px} .qrc{text-align:center}
   @media (min-width:640px){.lk.wide{max-width:680px}.pg{flex-direction:row;align-items:center}.pg .steps{flex:1}.qrc{flex:none}}
   @media (min-width:900px){.wrap{max-width:960px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-bottom:16px}.grid2 .card{margin-bottom:0}}
@@ -80,13 +89,18 @@
 
   <section class="card">
     <h2>Đóng gói bản phát</h2>
-    <p class="muted">Chọn một hoặc nhiều file code. Một file thì tải về <code>&lt;tên file&gt;_lkk.txt</code> và chạy thẳng. Nhiều file thì gộp thành một bộ <code>LKai_bo&lt;số&gt;_lkk.txt</code>, mở ra có bảng chọn code cần chạy. Cả bộ chỉ cần một khóa kích hoạt.</p>
-    <label for="prodName">Tên sản phẩm (mỗi sản phẩm một khóa riêng)</label>
-    <input id="prodName" placeholder="Chọn file code trước">
-    <div class="row">
-      <input type="file" id="srcFile" accept=".txt,.js" multiple>
-      <button class="btn primary" id="pack" disabled>Đóng gói và tải về</button>
+    <p class="muted">Một file thì chạy thẳng. Nhiều file thì gộp thành một bộ, mở ra có bảng chọn code cần chạy. Cả bộ chỉ cần một khóa kích hoạt.</p>
+    <div class="dz" id="dz" tabindex="0" role="button" aria-label="Chọn file code">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <b>Kéo file code vào đây</b>
+      <span>Kéo nhiều file cùng lúc, hoặc bấm để chọn. Chọn thêm được nhiều lần từ các thư mục khác nhau.</span>
     </div>
+    <input type="file" id="srcFile" accept=".txt,.js" multiple hidden>
+    <ul class="fl" id="fl"></ul>
+    <div class="row" id="flAct" hidden><button class="btn" id="flClear">Xóa hết</button></div>
+    <label for="prodName">Tên sản phẩm (mỗi sản phẩm một khóa riêng)</label>
+    <input type="text" id="prodName" placeholder="Thêm file code để có tên gợi ý">
+    <div class="row"><button class="btn primary" id="pack" disabled>Đóng gói và tải về</button></div>
     <div id="packState" class="muted" style="margin-top:8px"></div>
   </section>
   </div>
@@ -12844,11 +12858,39 @@ $('rePair').onclick = async () => {
 
 // Đóng gói: mã hóa động cơ bằng AES-GCM với khóa chủ CK, chèn vào đoạn nạp.
 let SRC = []; // các file nguồn đã chọn: {name, text}
-$('srcFile').onchange = async e => {
-  SRC = await Promise.all([...e.target.files].map(async f => ({ name: f.name, text: await f.text() })));
-  $('prodName').value = !SRC.length ? '' : SRC.length === 1 ? SRC[0].name.replace(/\.[^.]+$/, '') : 'LKai_bo' + SRC.length;
-  $('packState').textContent = SRC.length ? 'Đã đọc ' + SRC.length + ' file: ' + SRC.map(s => s.name + ' (' + s.text.length + ' ký tự)').join(', ') + '.' : '';
-};
+let prodEdited = false;
+$('prodName').oninput = () => { prodEdited = true; };
+function renderSrc(msg) {
+  const fl = $('fl'); fl.innerHTML = '';
+  SRC.forEach((f, i) => {
+    const li = document.createElement('li'), n = document.createElement('span'), z = document.createElement('span'), x = document.createElement('button');
+    n.className = 'fn'; n.textContent = f.name; z.className = 'fs'; z.textContent = f.text.length < 1024 ? f.text.length + ' B' : Math.round(f.text.length / 1024) + ' KB';
+    x.className = 'rm'; x.textContent = '×'; x.title = 'Bỏ file này'; x.setAttribute('aria-label', 'Bỏ ' + f.name);
+    x.onclick = () => { SRC.splice(i, 1); renderSrc(); };
+    li.append(n, z, x); fl.appendChild(li);
+  });
+  $('flAct').hidden = !SRC.length;
+  if (!SRC.length) prodEdited = false;
+  if (!prodEdited) $('prodName').value = !SRC.length ? '' : SRC.length === 1 ? SRC[0].name.replace(/\.[^.]+$/, '') : 'LKai_bo' + SRC.length;
+  $('packState').textContent = msg || '';
+}
+async function addFiles(list) {
+  let skip = 0;
+  for (const f of list) {
+    if (!/\.(txt|js)$/i.test(f.name)) { skip++; continue; }
+    const text = await f.text();
+    if (!SRC.some(s => s.name === f.name && s.text === text)) SRC.push({ name: f.name, text });
+  }
+  renderSrc(skip ? 'Bỏ qua ' + skip + ' file không phải .txt hoặc .js.' : '');
+}
+$('dz').onclick = () => $('srcFile').click();
+$('dz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('srcFile').click(); } };
+$('srcFile').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l); };
+$('flClear').onclick = () => { SRC = []; renderSrc(); };
+['dragenter', 'dragover'].forEach(t => $('dz').addEventListener(t, e => { e.preventDefault(); $('dz').classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => $('dz').addEventListener(t, e => { e.preventDefault(); $('dz').classList.remove('on'); }));
+$('dz').addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
+['dragover', 'drop'].forEach(t => window.addEventListener(t, e => e.preventDefault()));
 // Nhiều file: gộp thành một mã duy nhất. Mã này hiện bảng chọn; mỗi code chỉ chạy khi bấm Chạy. Phần này nằm trong khối được mã hóa nên bộ nạp không đổi.
 const bundleSource = list => `(() => {
 const M = ${JSON.stringify(list.map(x => ({ n: x.name.replace(/\.[^.]+$/, ''), s: x.text })))};
@@ -12889,7 +12931,7 @@ $('pack').onclick = async () => {
   a.href = URL.createObjectURL(new Blob([loader], { type: 'text/plain' }));
   const outName = pname.replace(/[\\/:*?"<>|]/g, '_') + '_lkk.txt';
   a.download = outName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  $('packState').innerHTML = '<span style="color:#0e700e">Đã tạo ' + outName + ' (' + Math.round(loader.length / 1024) + ' KB). Gửi file này cho người dùng.</span>';
+  $('packState').innerHTML = '<span class="ok">Đã tạo ' + outName + ' (' + Math.round(loader.length / 1024) + ' KB). Gửi file này cho người dùng.</span>';
 };
 
 
