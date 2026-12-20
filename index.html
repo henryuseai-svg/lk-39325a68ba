@@ -127,12 +127,18 @@ const LIC_KEY = 'ts_conf_kichhoat';
 const ENC = { iv: '__IV__', data: '__DATA__' };
 const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const te = s => new TextEncoder().encode(s);
-const canvasFp = () => { try { const c=document.createElement('canvas');c.width=200;c.height=40;const g=c.getContext('2d');g.textBaseline='top';g.font='14px Arial';g.fillStyle='#069';g.fillText('TS_Conf may 0123',2,2);g.fillStyle='rgba(102,0,102,.7)';g.fillText('TS_Conf may 0123',4,8);return c.toDataURL(); } catch { return ''; } };
-const webglFp = () => { try { const gl=document.createElement('canvas').getContext('webgl');const e=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(e.UNMASKED_VENDOR_WEBGL)+'/'+gl.getParameter(e.UNMASKED_RENDERER_WEBGL); } catch { return ''; } };
+// Ma may = ma cai dat ngau nhien (luu trong trinh duyet, rieng tung may) + vai thong tin phan cung it doi.
+// Khong dung phien ban trinh duyet, man hinh, zoom, ngon ngu, mui gio, card do hoa vi chung de doi.
+const ID_KEY = 'ts_conf_id';
+function installId(){
+  try { let v=localStorage.getItem(ID_KEY);
+    if(!/^[0-9a-f]{32}$/.test(v||'')){ v=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''); localStorage.setItem(ID_KEY,v); }
+    return v; } catch { return ''; }
+}
 const sha = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', u));
 async function machineCode(){
-  const n=navigator,s=screen;
-  const parts=[n.userAgent,n.language,(n.languages||[]).join(','),n.hardwareConcurrency,n.deviceMemory,s.width+'x'+s.height+'x'+s.colorDepth,window.devicePixelRatio,Intl.DateTimeFormat().resolvedOptions().timeZone,canvasFp(),webglFp()].join('|');
+  const n=navigator;
+  const parts=[installId(),n.platform,n.hardwareConcurrency,n.deviceMemory].join('|');
   const h=await sha(te(parts));
   return [...h].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase().slice(0,20).match(/.{4}/g).join('-');
 }
