@@ -86,6 +86,11 @@
   .fl .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px} .fl .fs{font-size:12px;color:var(--t3);flex:none}
   .segrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   [hidden]{display:none!important}
+  .scan{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center;overflow:auto}
+  .scan .cam{position:relative;flex:none;width:min(92vw,62vh,480px);aspect-ratio:1;border-radius:12px;overflow:hidden;background:#000}
+  .scan video{width:100%;height:100%;object-fit:cover}
+  .scan .cam i{position:absolute;inset:14%;border:3px solid #fff;border-radius:12px}
+  .scan.hit .cam i{border-color:#4ade80;background:rgba(16,124,16,.45)} .scan.hit p{color:#4ade80;font-weight:600;font-size:20px}
   .seg{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .seg .sr{display:grid;grid-template-columns:96px repeat(4,minmax(0,1fr) 10px) minmax(0,1fr);align-items:center;min-width:0}
   .seg em{font-style:normal;font-size:12px;color:var(--t3)}
@@ -369,12 +374,23 @@ function gateUI(code, shown){
   const r=h.attachShadow({mode:'open'});
   r.innerHTML='<style>*{box-sizing:border-box;font-family:Segoe UI,system-ui,sans-serif}.w{position:fixed;top:16px;right:16px;width:452px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;z-index:2147483000;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 12px 32px #0003;padding:16px;color:#242424;font-size:13px}.t{font-weight:600;font-size:14px;margin-bottom:8px}.mc{width:100%;font-family:Consolas,monospace;font-size:clamp(10px,3vw,13px);letter-spacing:0;padding:7px;border:1px solid #d1d1d1;border-radius:4px;margin:4px 0 6px}.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.kg label{position:relative;display:block}.kg i{position:absolute;left:5px;top:2px;font-size:10px;font-style:normal;color:#8a8a8a}.kg input{width:100%;height:42px;padding:12px 2px 0;font:600 15px Consolas,monospace;letter-spacing:1px;text-align:center;text-transform:uppercase;border:1px solid #d1d1d1;border-radius:4px;outline:0}.kg input:focus{border-color:#0f6cbd;box-shadow:0 0 0 1px #0f6cbd}.kg input.ok{border-color:#107c10;background:#f3faf3}.kg input.bad{border-color:#c42b1c;background:#fdf3f2}button{height:32px;padding:0 14px;border-radius:4px;border:0;background:#0f6cbd;color:#fff;font-weight:600;cursor:pointer;margin-top:8px}.sub{background:#fff;border:1px solid #d1d1d1;color:#242424}.m{margin-top:8px;font-size:12px;color:#c42b1c;min-height:14px}.g{margin-top:6px;font-size:12px;color:#616161}</style>'
     +'<div class="w"><div class="t">Kich hoat: __PNAME__</div><div>Gui <b>ma yeu cau</b> nay cho nguoi cap, roi go <b>khoa kich hoat</b> nhan duoc:</div>'
-    +'<input class="mc" id="mc" readonly><button class="sub" id="cp">Chep ma yeu cau</button><div id="qrs" style="margin-top:8px"></div><div style="font-size:11px;color:#616161">Hoac dua ma QR nay cho nguoi cap quet.</div>'
+    +'<input class="mc" id="mc" readonly><button class="sub" id="cp">Chep ma yeu cau</button><div id="qrs" style="margin-top:8px"></div><div style="font-size:11px;color:#616161">Hoac dua ma QR nay cho nguoi cap quet. Bam vao ma de phong to.</div><button class="sub" id="dl">Tai ma QR (de in hoac gui)</button>'
     +'<div style="margin-top:10px">Khoa gom 34 nhom, moi nhom 5 ky tu, ky tu cuoi la ky tu kiem tra. O hien xanh neu go dung, do neu go sai.</div><div class="kg" id="kg"></div><div class="g" id="pg"></div><div class="m" id="m"></div>'
     +'<button id="go">Kich hoat</button></div>';
   const $=id=>r.getElementById(id);
   $('mc').value=shown;
-  try{const q=QRL(0,'L');q.addData('LKM2:'+shown);q.make();$('qrs').innerHTML=q.createSvgTag({cellSize:3,margin:2,scalable:true}).replace('<svg','<svg style="width:132px;height:132px;display:block;background:#fff;border:1px solid #d1d1d1"');}catch{}
+  try{
+    const q=QRL(0,'M');q.addData('LKM2:'+shown);q.make();
+    const n=q.getModuleCount(),u=12,side=(n+8)*u,c=document.createElement('canvas');c.width=side;c.height=side+56;
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*u,(y+4)*u,u,u);
+    g.textAlign='center';g.font='18px Consolas,monospace';g.fillText(r.querySelector('.t').textContent,side/2,side+8,side-16);g.fillText(shown,side/2,side+36,side-16);
+    const url=c.toDataURL('image/png'),img=document.createElement('img');img.src=url;img.alt='Ma QR yeu cau';
+    const small='width:180px;display:block;border:1px solid #d1d1d1;cursor:zoom-in';img.style.cssText=small;
+    let big=false;img.onclick=()=>{big=!big;img.style.cssText=big?'position:fixed;inset:0;margin:auto;width:min(94vw,86vh);z-index:2147483647;box-shadow:0 0 0 100vmax #000c;cursor:zoom-out':small};
+    $('qrs').appendChild(img);
+    $('dl').onclick=()=>{const a=document.createElement('a');a.href=url;a.download='QR_yeu_cau_'+shown+'.png';a.click()};
+  }catch{$('dl').remove()}
   $('cp').onclick=()=>{try{navigator.clipboard.writeText(shown);}catch{}$('mc').select();$('cp').textContent='Da chep';};
   const bx=[];
   for(let g=0;g<34;g++){const l=document.createElement('label'),i=document.createElement('i'),x=document.createElement('input');i.textContent=g+1;x.maxLength=5;x.autocomplete='off';x.spellcheck=false;x.setAttribute('aria-label','Nhom '+(g+1));l.append(i,x);$('kg').appendChild(l);bx.push(x)}
@@ -13006,23 +13022,36 @@ async function copyText0(text, ta) {
   return false;
 }
 
-let scanStream = null;
-function scanStop(box) { scanStream?.getTracks().forEach(t => t.stop()); scanStream = null; if (box) box.innerHTML = ''; }
+let scanStream = null, scanUI = null;
+function scanStop(box) { scanStream?.getTracks().forEach(t => t.stop()); scanStream = null; scanUI?.remove(); scanUI = null; if (box) box.innerHTML = ''; }
 async function scanQR(box, prefix, onHit) {
   scanStop(box);
   if (!navigator.mediaDevices) throw new Error('Trình duyệt không cho dùng camera ở đây. Hãy dùng cách dán mã chữ.');
-  try { scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-  catch (e) { throw new Error('Không mở được camera: ' + e.message); }
-  const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.style.cssText = 'width:280px;max-width:100%;border-radius:8px;display:block';
-  const stop = document.createElement('button'); stop.type = 'button'; stop.className = 'btn'; stop.textContent = 'Dừng quét'; stop.style.marginTop = '8px'; stop.onclick = () => scanStop(box);
-  v.srcObject = scanStream; box.append(v, stop); await v.play();
+  const ui = scanUI = document.createElement('div'); ui.className = 'scan';
+  ui.innerHTML = '<p role="status">Đang mở camera…</p><div class="cam"><video playsinline muted></video><i></i></div><button type="button" class="btn">Đóng</button>';
+  document.body.appendChild(ui);
+  const v = ui.querySelector('video'), msg = ui.querySelector('p'); v.muted = true;
+  ui.querySelector('button').onclick = () => scanStop(box);
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    if (scanUI !== ui) return st.getTracks().forEach(t => t.stop());
+    scanStream = st; v.srcObject = st; await v.play();
+  } catch (e) {
+    if (scanUI !== ui) return;
+    msg.textContent = 'Không mở được camera (' + e.message + '). Hãy dùng Chọn ảnh QR hoặc dán mã chữ.'; ui.querySelector('.cam').remove(); return;
+  }
+  msg.textContent = 'Đưa mã QR vào giữa khung';
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   (function tick() {
-    if (!scanStream) return;
+    if (scanUI !== ui) return;
     if (v.videoWidth) {
       cv.width = v.videoWidth; cv.height = v.videoHeight; cx.drawImage(v, 0, 0);
       const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
-      if (r && r.data.startsWith(prefix)) { scanStop(box); return onHit(r.data); }
+      if (r && r.data.startsWith(prefix)) {
+        v.pause(); ui.classList.add('hit'); msg.textContent = '✓ Đã quét được mã'; navigator.vibrate?.(150);
+        return setTimeout(() => { if (scanUI === ui) { scanStop(box); onHit(r.data); } }, 900);
+      }
+      if (r && r.data) msg.textContent = 'Mã QR này không phải mã cần quét';
     }
     requestAnimationFrame(tick);
   })();
