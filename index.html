@@ -13066,12 +13066,19 @@ async function scanQR(box, prefix, onHit) {
 
 // Đọc QR từ ảnh chụp hoặc ảnh chụp màn hình, cho máy không có webcam hoặc trình duyệt chặn camera.
 async function readQRImage(file, prefix) {
-  const bmp = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
-  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
-  const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
-  if (!r || !r.data.startsWith(prefix)) throw new Error('Không đọc được mã QR trong ảnh. Chụp rõ hơn và lấy đủ cả khung mã.');
-  return r.data;
+  const bmp = await createImageBitmap(file), big = Math.max(bmp.width, bmp.height);
+  if ('BarcodeDetector' in window) try {
+    const hit = (await new BarcodeDetector({ formats: ['qr_code'] }).detect(bmp)).find(x => x.rawValue.startsWith(prefix));
+    if (hit) return hit.rawValue;
+  } catch {}
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  for (const max of [1600, 1000, 640, 500, 400, 300]) {
+    const s = Math.min(1, max / big);
+    cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+    if (r && r.data.startsWith(prefix)) return r.data;
+  }
+  throw new Error('Không đọc được mã QR trong ảnh. Chụp rõ hơn và lấy đủ cả khung mã.');
 }
 
 
