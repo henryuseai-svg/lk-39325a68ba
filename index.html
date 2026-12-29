@@ -208,7 +208,7 @@
       <div class="bh"><span class="n">2</span><h2>Chọn loại và đặt tên đợt</h2></div>
       <label for="batchSel" style="margin-top:0">Loại đóng gói</label>
       <input type="text" id="batchFind" placeholder="Tìm đợt theo tên hoặc mã" aria-label="Tìm đợt" hidden style="margin-bottom:6px">
-      <select id="batchSel"></select>
+      <div style="display:flex;gap:8px;align-items:center"><select id="batchSel" style="flex:1"></select><button type="button" class="btn" id="batchDel" hidden>Xóa đợt</button></div>
       <p class="muted" id="batchNote" style="margin:6px 0 12px"></p>
       <label for="prodName">Tên đợt</label>
       <input type="text" id="prodName" placeholder="Thêm file code để có tên gợi ý">
@@ -239,9 +239,10 @@
     </div>
     <div class="card">
       <div class="bh"><span class="n">3</span><h2>Sổ khóa đã cấp</h2><span id="ldN"></span></div>
+      <div class="row" style="margin:0 0 12px"><button class="btn" id="ldExport">Xuất sổ khóa</button><button class="btn" id="ldImport">Nhập sổ khóa</button><input type="file" id="ldFile" accept=".json" hidden></div>
       <p class="muted" id="ldE" style="margin:0">Chưa cấp khóa nào trên máy này.</p>
       <ul class="fl" id="ledger"></ul>
-      <p class="muted" style="margin:8px 0 0">Sổ chỉ lưu trên thiết bị này, không lưu chính khóa. Bấm biểu tượng chép để tạo lại đúng khóa đã cấp.</p>
+      <p class="muted" style="margin:8px 0 0">Sổ chỉ lưu trên thiết bị này, không lưu chính khóa. Bấm biểu tượng chép để tạo lại đúng khóa đã cấp. Dùng Xuất/Nhập để gộp sổ của máy con vào máy gốc.</p>
     </div>
   </div>
 </section>
@@ -13189,21 +13190,32 @@ const hmacCK = async d => new Uint8Array(await subtle.sign('HMAC', await subtle.
 const sigPair = async () => nacl.sign.keyPair.fromSeed(await hmacCK('lkai sig v2'));
 const batchSecret = async bid => (await hmacCK('lkai batch v2|' + bid)).slice(0, 16);
 const batchKey = async (bs, bidB) => sha(cat(te('lkai enc v2|'), bs, bidB));
-const BATCH_LS = 'lkk_batches', LEDGER_LS = 'lkk_ledger';
+const BATCH_LS = 'lkk_batches', LEDGER_LS = 'lkk_ledger', LASTSEL_LS = 'lkk_lastsel';
 const lsList = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
 const lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let battFirst = true;
 function fillBatches() {
-  const sel = $('batchSel'), L = lsList(BATCH_LS), q = $('batchFind').value.trim().toLowerCase(), cur = sel.value;
+  const sel = $('batchSel'), L = lsList(BATCH_LS), q = $('batchFind').value.trim().toLowerCase();
+  let cur = sel.value;
+  if (battFirst) { battFirst = false; cur = localStorage.getItem(LASTSEL_LS) || ''; }
   $('batchFind').hidden = L.length <= 8;
   sel.replaceChildren(new Option('Cấp mới: người dùng phải xin khóa mới', ''), ...L.filter(x => x.b === cur || (x.n + ' ' + x.b).toLowerCase().includes(q)).map(x => new Option('Cập nhật: ' + x.n + ' (' + x.b + ', ' + new Date(x.t).toLocaleDateString('vi-VN') + ')', x.b)));
   sel.value = cur;
   $('batchNote').textContent = sel.value ? 'Người đã kích hoạt đợt này chỉ cần dán file mới (cùng trình duyệt, cùng trang). Ai đã có khóa đợt này đều dùng được bản mới.' : 'Tạo đợt mới, khóa cũ không mở được.';
+  $('batchDel').hidden = !sel.value;
 }
+$('batchDel').onclick = () => {
+  const bid = $('batchSel').value; if (!bid) return;
+  if (!confirm('Xóa đợt ' + (batchName(bid) || '') + ' (' + bid + ') khỏi danh sách trên máy này? Mã và file đã phát trước đó của đợt này vẫn hoạt động bình thường, chỉ là không còn chọn được để Cập nhật nữa.')) return;
+  lsPut(BATCH_LS, lsList(BATCH_LS).filter(x => x.b !== bid));
+  $('batchSel').value = ''; $('batchSel').dispatchEvent(new Event('change'));
+};
 $('batchFind').oninput = fillBatches;
 $('batchSel').onchange = () => {
   const x = lsList(BATCH_LS).find(e => e.b === $('batchSel').value);
   prodEdited = !!x; $('prodName').readOnly = !!x;
   if (x) $('prodName').value = x.n; else renderSrc();
+  try { localStorage.setItem(LASTSEL_LS, $('batchSel').value); } catch {}
   fillBatches();
 };
 $('pack').onclick = () => fx($('pack'), doPack, 'Đã tải về');
@@ -13347,6 +13359,27 @@ function renderLedger() {
 }
 renderLedger();
 fillBatches();
+$('ldExport').onclick = () => {
+  const L = lsList(LEDGER_LS); if (!L.length) return alert('Chưa có khóa nào để xuất.');
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(L)], { type: 'application/json' }));
+  a.download = 'LKai_Keys_so_khoa_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('ldImport').onclick = () => $('ldFile').click();
+$('ldFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const add = JSON.parse(await f.text());
+    if (!Array.isArray(add) || add.some(x => typeof x?.s !== 'string')) throw 0;
+    const cur = lsList(LEDGER_LS), map = new Map(cur.map(x => [x.s, x]));
+    for (const x of add) if (!map.has(x.s)) map.set(x.s, x);
+    const merged = [...map.values()].sort((a, b) => b.t - a.t).slice(0, 500);
+    lsPut(LEDGER_LS, merged); renderLedger();
+    alert('Đã gộp. Sổ máy này có ' + merged.length + ' khóa, thêm ' + (merged.length - cur.length) + ' khóa mới.');
+  } catch { alert('File không đúng định dạng sổ khóa LKai Keys.'); }
+};
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function fx(b, fn, label) {
